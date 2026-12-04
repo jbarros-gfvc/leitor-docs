@@ -1,0 +1,34 @@
+# Padronização de fim de linha (LF por padrão entre Windows/Linux/macOS)
+* text=auto eol=lf
+
+# Código e configuração
+*.py text eol=lf
+*.pyi text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.txt text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.python-version text eol=lf
+py.typed text eol=lf
+
+# Lockfile gerado automaticamente
+uv.lock text eol=lf linguist-generated=true
+
+# Scripts Windows
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binários
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.bmp binary
+*.pdf binary
+*.onnx binary
+*.whl binary

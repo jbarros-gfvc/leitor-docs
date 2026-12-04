@@ -1,0 +1,36 @@
+[project]
+name = "leitor-docs"
+version = "0.1.0"
+description = "Leitor e classificador offline de CNH e CRLV via QR Code VIO e OCR."
+readme = "README.md"
+authors = [
+    { name = "Julio Barros", email = "julio@grupofvcereais.com.br" }
+]
+requires-python = ">=3.11, <3.15"
+dependencies = [
+    "numpy",
+    "onnxruntime",
+    "opencv-python-headless",
+    "pymupdf",
+    "rapidocr>=3.10.0",
+    "zxing-cpp",
+]
+
+[project.scripts]
+leitor-docs = "leitor_docs.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

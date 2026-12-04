@@ -25,6 +25,30 @@ MINIMO_TERMOS_CLASSIFICACAO = 4
 MINIMO_EXCLUSIVAS_CLASSIFICACAO = 1
 _REGEX_PLACA_ANTIGA = re.compile(r"\b[A-Z]{3}-?[0-9]{4}\b")
 _REGEX_PLACA_MERCOSUL = re.compile(r"\b[A-Z]{3}[0-9][A-Z][0-9]{2}\b")
+_REGEX_CANDIDATO_PLACA = re.compile(r"\b[A-Z0-9]{3}-?[A-Z0-9]{4}\b")
+
+# Dicionários posicionais p/ corrigir confusões comuns de OCR em placas brasileiras:
+# posições 0..2 = sempre letras; posições 3, 5, 6 = sempre dígitos; posição 4 = mantida.
+MAPA_LETRA_PARA_DIGITO: dict[str, str] = {
+    "O": "0",
+    "Q": "0",
+    "D": "0",
+    "I": "1",
+    "L": "1",
+    "Z": "2",
+    "S": "5",
+    "G": "6",
+    "B": "8",
+}
+MAPA_DIGITO_PARA_LETRA: dict[str, str] = {
+    "0": "O",
+    "1": "I",
+    "2": "Z",
+    "4": "A",
+    "5": "S",
+    "6": "G",
+    "8": "B",
+}
 
 # Dicionário de termos oficiais p/ distinguir documentos reais de anotações manuscritas.
 # Para classificar como CNH ou CRLV: >= 1 chave exclusiva E >= 4 termos no total.
@@ -345,6 +369,72 @@ def classificar_documento(
     return tipo_doc
 
 
+def _corrigir_candidato_placa(token: str) -> tuple[str, int] | None:
+    """Corrige confusões de OCR por posição (0-2 letras; 3,5,6 dígitos; 4 mantida)."""
+    limpo = token.replace("-", "")
+    if len(limpo) != 7 or not any(ch.isdigit() for ch in limpo):
+        return None
+
+    chars = list(limpo)
+    correcoes = 0
+
+    for idx in (0, 1, 2):
+        ch = chars[idx]
+        if ch.isdigit():
+            subst = MAPA_DIGITO_PARA_LETRA.get(ch)
+            if subst is None:
+                return None
+            chars[idx] = subst
+            correcoes += 1
+
+    for idx in (3, 5, 6):
+        ch = chars[idx]
+        if ch.isalpha():
+            subst = MAPA_LETRA_PARA_DIGITO.get(ch)
+            if subst is None:
+                return None
+            chars[idx] = subst
+            correcoes += 1
+
+    if correcoes == 0 or correcoes > 2:
+        return None
+
+    candidata = "".join(chars)
+    if _REGEX_PLACA_MERCOSUL.fullmatch(candidata) or _REGEX_PLACA_ANTIGA.fullmatch(candidata):
+        return candidata, correcoes
+    return None
+
+
+def _extrair_placa_ocr(texto_completo: str) -> str | None:
+    """Extrai placa Mercosul/antiga com fallback posicional p/ confusões de OCR."""
+    texto_upper = texto_completo.upper()
+    if (placa := _REGEX_PLACA_MERCOSUL.search(texto_upper)) or (
+        placa := _REGEX_PLACA_ANTIGA.search(texto_upper)
+    ):
+        return placa.group(0)
+
+    pos_rotulo = texto_upper.find("PLACA")
+    melhores: list[tuple[int, int, int, str]] = []
+    for match in _REGEX_CANDIDATO_PLACA.finditer(texto_upper):
+        corrigida = _corrigir_candidato_placa(match.group(0))
+        if corrigida is None:
+            continue
+        placa_norm, correcoes = corrigida
+        # Prioriza candidatos logo após o rótulo "PLACA" e com menos correções
+        if pos_rotulo != -1 and match.start() > pos_rotulo:
+            prioridade_rotulo = 0
+            distancia = match.start() - pos_rotulo
+        else:
+            prioridade_rotulo = 1
+            distancia = match.start()
+        melhores.append((prioridade_rotulo, correcoes, distancia, placa_norm))
+
+    if not melhores:
+        return None
+    melhores.sort()
+    return melhores[0][3]
+
+
 def extrair_campos_basicos(texto_completo: str, tipo_doc: TipoDocumento) -> dict[str, Any]:
     """Extração via Regex de campos-chave de CNH e CRLV."""
     dados: dict[str, Any] = {"tipo_documento": tipo_doc}
@@ -357,11 +447,8 @@ def extrair_campos_basicos(texto_completo: str, tipo_doc: TipoDocumento) -> dict
         dados["datas_encontradas"] = datas
 
     if tipo_doc == "CRLV":
-        texto_upper = texto_completo.upper()
-        if (placa := _REGEX_PLACA_MERCOSUL.search(texto_upper)) or (
-            placa := _REGEX_PLACA_ANTIGA.search(texto_upper)
-        ):
-            dados["placa"] = placa.group(0)
+        if placa := _extrair_placa_ocr(texto_completo):
+            dados["placa"] = placa
         if renavam := re.search(r"\b\d{11}\b", texto_completo):
             dados["renavam"] = renavam.group(0)
 

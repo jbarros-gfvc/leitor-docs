@@ -1,6 +1,8 @@
 from leitor_docs.cli import main
 from leitor_docs.core import (
     DICIONARIO_CLASSIFICACAO,
+    MAPA_DIGITO_PARA_LETRA,
+    MAPA_LETRA_PARA_DIGITO,
     MINIMO_EXCLUSIVAS_CLASSIFICACAO,
     MINIMO_TERMOS_CLASSIFICACAO,
     ArquivoNaoEncontradoError,
@@ -31,6 +33,8 @@ from leitor_docs.parsers import (
 
 __all__ = [
     "DICIONARIO_CLASSIFICACAO",
+    "MAPA_DIGITO_PARA_LETRA",
+    "MAPA_LETRA_PARA_DIGITO",
     "MINIMO_EXCLUSIVAS_CLASSIFICACAO",
     "MINIMO_TERMOS_CLASSIFICACAO",
     "ArquivoNaoEncontradoError",

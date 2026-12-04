@@ -101,6 +101,8 @@ Para ser classificado como `CNH` ou `CRLV`, o texto precisa atender simultaneame
 | `cnpj` | Todos | `\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b` |
 | `datas_encontradas` | Todos | `\b\d{2}/\d{2}/\d{4}\b` |
 
+> **Correção posicional de placa (OCR)**: quando as regex exatas não encontram placa, um fallback aplica dicionários de confusão OCR (`MAPA_DIGITO_PARA_LETRA` nas posições `0–2` e `MAPA_LETRA_PARA_DIGITO` nas posições `3, 5, 6`, mantendo a posição `4` intacta) apenas em candidatos de 7 caracteres que já contenham ao menos 1 dígito real e no máximo 2 correções (evitando falsos positivos em palavras comuns como `VALIDOS`), priorizando ocorrências após o rótulo `PLACA`.
+
 ---
 
 ## 5. Parsers Offline de QR Code VIO (`parsers.py`)

@@ -269,6 +269,15 @@ class ExtracaoCamposTests(unittest.TestCase):
         self.assertEqual(dados_antiga["placa"], "AHU1003")
         self.assertEqual(dados_antiga["renavam"], "00991807960")
 
+        # Confusão OCR na placa Mercosul: QAVOD50 -> QAV0D50 (O -> 0 na pos 3)
+        texto_confusao = "CODIGO RENAVAM\n01226721521\nPLACA\nEXERCICIO\nQAVOD50\n2026"
+        dados_confusao = extrair_campos_basicos(texto_confusao, "CRLV")
+        self.assertEqual(dados_confusao["placa"], "QAV0D50")
+
+        # Não deve transformar palavra comum de 7 letras (sem dígitos) em placa
+        dados_palavra = extrair_campos_basicos("PLACA VALIDOS SOLIDOS", "CRLV")
+        self.assertNotIn("placa", dados_palavra)
+
         texto_cnh = "CNH CPF 123.456.789-00 NASC 01/02/1990 VAL 10/11/2030"
         dados_cnh = extrair_campos_basicos(texto_cnh, "CNH")
         self.assertEqual(dados_cnh["cpf"], "123.456.789-00")

@@ -282,7 +282,37 @@ uv run python -m unittest discover -s tests -v
 
 ---
 
-## 9. Limitações Conhecidas
+## 9. Métricas de Acurácia e Desempenho (Amostra Real)
+
+Avaliação realizada em amostra aleatória de **100 imagens reais** de CRLV (extraídas de base com 12.916 arquivos) com validação manual das placas lidas e medição de latência via `incluir_tempo=True`.
+
+### Acurácia por origem de extração
+
+| Origem | Corretos | Erros | Descartados *(não-CRLV)* | Acurácia *(válidos)* |
+| --- | ---: | ---: | ---: | ---: |
+| **`qrcode`** | 34 | 0 | 0 | **100,00%** |
+| **`ocr`** | 60 | 5 | 1 | **92,31%** |
+| **Total** | **94** | **5** | **1** | **94,95%** |
+
+### Tempo de processamento
+
+| Origem | Qtd | Total | Média | Mediana | Mín / Máx |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **`qrcode`** | 34 | 0,83 s | **24,3 ms** | 19,6 ms | 6,9 / 118,5 ms |
+| **`ocr`** | 66 | 38,40 s | **581,9 ms** *(571,9 ms sem cold start)* | 533,3 ms | 221,3 / 1.394,0 ms |
+| **Geral** | 100 | **39,23 s** | **392,3 ms** | 480,3 ms | 6,9 / 1.394,0 ms |
+
+### Principais achados
+
+- **Ganho do pipeline QR-first**: o caminho `qrcode` resolveu 34% da amostra com **100% de acerto** e latência média ~**24x menor** que o fallback OCR (`24,3 ms` vs. `581,9 ms`).
+- **Filtro anti-falso-positivo**: o único arquivo fora do escopo (`não-CRLV`) foi corretamente rejeitado como `DESCONHECIDO`.
+- **Natureza dos 5 erros em `ocr`**:
+  - **3 rejeições por classificação (`DESCONHECIDO`)** em fotos de tela com cabeçalhos muito distorcidos (menos de 4 termos do dicionário reconhecidos, embora o OCR tenha capturado o texto da placa em parte dos casos).
+  - **2 erros visuais de caractere no OCR** em posições sem correção posicional possível (confusão `1`/`I` na posição 4, ambígua entre padrão antigo e Mercosul, e `N`/`M` na posição 0).
+
+---
+
+## 10. Limitações Conhecidas
 
 - **Assinatura criptográfica VIO**: o parser foca em extração offline sem dependências criptográficas adicionais; não verifica assinatura RSA/ECDSA contra chaves públicas do SERPRO/SENATRAN.
 - **Texto manuscrito**: o OCR PP-OCRv6 é voltado para texto impresso; anotações manuscritas e textos fora do padrão oficial retornam `DESCONHECIDO` pela regra do dicionário.

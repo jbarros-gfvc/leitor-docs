@@ -62,8 +62,10 @@ leitor-docs/
 │       └── py.typed            # Marcador PEP 561 para verificadores de tipo
 ├── tests/
 │   └── test_main.py            # Testes unitários (unittest)
+├── .gitattributes              # Padronização de fim de linha (LF) e arquivos binários
 ├── .gitignore                  # Ignora caches, .venv e /imgs/
 ├── .python-version             # Python alvo (3.14)
+├── LICENSE                     # Licença MIT
 ├── pyproject.toml              # Metadados, dependências, entrypoint CLI e Ruff
 ├── uv.lock                     # Lockfile reproduzível gerenciado pelo uv
 └── README.md                   # Guia rápido de uso
@@ -225,6 +227,8 @@ res_completo = processar_documento(
     incluir_classificacao=True,
 )
 ```
+
+> Também aceita o parâmetro opcional `motor_ocr: MotorOCR | None = None` para injeção de motor OCR customizado ou mocks em testes.
 
 Exceções públicas:
 - `LeitorDocsError` (`Exception`): base da biblioteca.

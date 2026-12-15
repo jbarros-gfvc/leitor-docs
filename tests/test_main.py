@@ -274,6 +274,12 @@ class ExtracaoCamposTests(unittest.TestCase):
         dados_confusao = extrair_campos_basicos(texto_confusao, "CRLV")
         self.assertEqual(dados_confusao["placa"], "QAV0D50")
 
+        # Confusão OCR A <-> 4 e 7 <-> T
+        dados_a4_t7 = extrair_campos_basicos("PLACA 7BCAD27", "CRLV")
+        self.assertEqual(dados_a4_t7["placa"], "TBC4D27")
+        dados_t7 = extrair_campos_basicos("PLACA ABC1D2T", "CRLV")
+        self.assertEqual(dados_t7["placa"], "ABC1D27")
+
         # Não deve transformar palavra comum de 7 letras (sem dígitos) em placa
         dados_palavra = extrair_campos_basicos("PLACA VALIDOS SOLIDOS", "CRLV")
         self.assertNotIn("placa", dados_palavra)

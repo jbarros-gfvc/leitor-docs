@@ -36,8 +36,10 @@ MAPA_LETRA_PARA_DIGITO: dict[str, str] = {
     "I": "1",
     "L": "1",
     "Z": "2",
+    "A": "4",
     "S": "5",
     "G": "6",
+    "T": "7",
     "B": "8",
 }
 MAPA_DIGITO_PARA_LETRA: dict[str, str] = {
@@ -47,6 +49,7 @@ MAPA_DIGITO_PARA_LETRA: dict[str, str] = {
     "4": "A",
     "5": "S",
     "6": "G",
+    "7": "T",
     "8": "B",
 }
 

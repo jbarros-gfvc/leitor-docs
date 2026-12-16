@@ -1,3 +1,5 @@
+"""Interface de linha de comando (CLI) do ``leitor-docs``."""
+
 from __future__ import annotations
 
 import argparse
@@ -45,6 +47,14 @@ def _criar_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Executa a CLI do ``leitor-docs`` e imprime o resultado em JSON.
+
+    Args:
+        argv: Lista opcional de argumentos CLI; quando ``None``, usa ``sys.argv``.
+
+    Returns:
+        Código de saída do processo (``0`` em sucesso, ``1`` em ``LeitorDocsError``).
+    """
     args = _criar_parser().parse_args(argv)
     try:
         resultado = processar_documento(

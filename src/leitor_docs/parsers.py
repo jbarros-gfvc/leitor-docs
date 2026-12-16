@@ -177,7 +177,14 @@ _PLACA_RE = re.compile(r"^[A-Z]{3}-?\d[A-Z0-9]\d{2}$")
 
 
 def validar_cpf(cpf: str) -> bool:
-    """Valida CPF pelos dois dígitos verificadores (módulo 11)."""
+    """Valida CPF pelos dois dígitos verificadores (módulo 11).
+
+    Args:
+        cpf: CPF com ou sem máscara.
+
+    Returns:
+        ``True`` se possuir 11 dígitos válidos e não repetidos; caso contrário, ``False``.
+    """
     digitos = re.sub(r"\D", "", cpf)
     if len(digitos) != 11 or digitos == digitos[0] * 11:
         return False
@@ -196,7 +203,14 @@ def validar_cpf(cpf: str) -> bool:
 
 
 def formatar_cpf(cpf: str) -> str:
-    """Formata 11 dígitos como ``000.000.000-00``."""
+    """Formata 11 dígitos como ``000.000.000-00``.
+
+    Args:
+        cpf: CPF com ou sem pontuação.
+
+    Returns:
+        CPF formatado ou a string original sem espaços nas bordas se não tiver 11 dígitos.
+    """
     digitos = re.sub(r"\D", "", cpf)
     if len(digitos) != 11:
         return cpf.strip()
@@ -204,7 +218,14 @@ def formatar_cpf(cpf: str) -> str:
 
 
 def validar_cnpj(cnpj: str) -> bool:
-    """Valida CNPJ pelos dois dígitos verificadores (módulo 11)."""
+    """Valida CNPJ pelos dois dígitos verificadores (módulo 11).
+
+    Args:
+        cnpj: CNPJ com ou sem máscara.
+
+    Returns:
+        ``True`` se possuir 14 dígitos válidos e não repetidos; caso contrário, ``False``.
+    """
     digitos = re.sub(r"\D", "", cnpj)
     if len(digitos) != 14 or digitos == digitos[0] * 14:
         return False
@@ -223,7 +244,14 @@ def validar_cnpj(cnpj: str) -> bool:
 
 
 def formatar_cnpj(cnpj: str) -> str:
-    """Formata 14 dígitos como ``00.000.000/0000-00``."""
+    """Formata 14 dígitos como ``00.000.000/0000-00``.
+
+    Args:
+        cnpj: CNPJ com ou sem pontuação.
+
+    Returns:
+        CNPJ formatado ou a string original sem espaços nas bordas se não tiver 14 dígitos.
+    """
     digitos = re.sub(r"\D", "", cnpj)
     if len(digitos) != 14:
         return cnpj.strip()
@@ -263,22 +291,62 @@ def _codificar_nbits(texto: str, n_bits: int, indice: dict[str, int]) -> bytes:
 
 
 def decodificar_6bit(dados: bytes) -> str:
-    """Decodifica fluxo empacotado em 6 bits por caractere (MSB-first, ASCII 32..95)."""
+    """Decodifica fluxo empacotado em 6 bits por caractere (MSB-first, ASCII 32..95).
+
+    Args:
+        dados: Sequência de bytes empacotada em 6 bits.
+
+    Returns:
+        Texto decodificado.
+
+    Raises:
+        ValueError: Se algum símbolo decodificado exceder ``ALFABETO_6BIT``.
+    """
     return _decodificar_nbits(dados, 6, ALFABETO_6BIT)
 
 
 def codificar_6bit(texto: str) -> bytes:
-    """Codifica texto no alfabeto ASCII 32..95 em 6 bits por símbolo (MSB-first)."""
+    """Codifica texto no alfabeto ASCII 32..95 em 6 bits por símbolo (MSB-first).
+
+    Args:
+        texto: Texto contendo apenas caracteres presentes em ``ALFABETO_6BIT``.
+
+    Returns:
+        Bytes empacotados com padding zero à direita no último byte.
+
+    Raises:
+        ValueError: Se algum caractere não pertencer a ``ALFABETO_6BIT``.
+    """
     return _codificar_nbits(texto, 6, _INDICE_6BIT)
 
 
 def decodificar_7bit(dados: bytes) -> str:
-    """Decodifica fluxo empacotado em 7 bits por caractere (MSB-first, padrão VIO v4)."""
+    """Decodifica fluxo empacotado em 7 bits por caractere (MSB-first, padrão VIO v4).
+
+    Args:
+        dados: Sequência de bytes empacotada em 7 bits.
+
+    Returns:
+        Texto decodificado.
+
+    Raises:
+        ValueError: Se algum símbolo decodificado exceder ``ALFABETO_7BIT``.
+    """
     return _decodificar_nbits(dados, 7, ALFABETO_7BIT)
 
 
 def codificar_7bit(texto: str) -> bytes:
-    """Codifica texto no alfabeto VIO v4 em 7 bits por símbolo (MSB-first)."""
+    """Codifica texto no alfabeto VIO v4 em 7 bits por símbolo (MSB-first).
+
+    Args:
+        texto: Texto contendo apenas caracteres presentes em ``ALFABETO_7BIT``.
+
+    Returns:
+        Bytes empacotados com padding zero à direita no último byte.
+
+    Raises:
+        ValueError: Se algum caractere não pertencer a ``ALFABETO_7BIT``.
+    """
     return _codificar_nbits(texto, 7, _INDICE_7BIT)
 
 
@@ -419,7 +487,15 @@ def _montar_crlv(
 
 
 def parse_qrcode_cnh_v2(dados: bytes) -> dict[str, Any] | None:
-    """Decodifica QR Code da CNH (padrão VIO v2) com validação estrita."""
+    """Decodifica QR Code da CNH (padrão VIO v2) com validação estrita.
+
+    Args:
+        dados: Payload binário bruto lido do QR Code.
+
+    Returns:
+        Dicionário estruturado (``tipo_documento``, ``cpf``, ``dados`` e opcionalmente
+        ``datas_encontradas``) ou ``None`` se o payload não for uma CNH VIO v2 válida.
+    """
     envelope = _extrair_envelope_vio(dados)
     if envelope is None:
         return None
@@ -456,7 +532,14 @@ def parse_qrcode_cnh_v2(dados: bytes) -> dict[str, Any] | None:
 
 
 def parse_qrcode_vio_multiblock(dados: bytes) -> dict[str, Any] | None:
-    """Decodifica QR Code VIO multibloco (v4 7-bit e v5 6-bit) para CRLV-e e CNH."""
+    """Decodifica QR Code VIO multibloco (v4 7-bit e v5 6-bit) para CRLV-e e CNH.
+
+    Args:
+        dados: Payload binário bruto lido do QR Code.
+
+    Returns:
+        Dicionário estruturado de ``CRLV`` ou ``CNH`` ou ``None`` se inválido.
+    """
     envelope = _extrair_envelope_vio(dados)
     if envelope is None:
         return None
@@ -509,7 +592,14 @@ def parse_qrcode_vio_multiblock(dados: bytes) -> dict[str, Any] | None:
 
 
 def decodificar_qrcode_documento(dados: bytes) -> dict[str, Any] | None:
-    """Decodifica bytes de QR Code VIO (CNH v2 ou CRLV-e/CNH v4-v5)."""
+    """Decodifica bytes de QR Code VIO (CNH v2 ou CRLV-e/CNH v4-v5).
+
+    Args:
+        dados: Payload binário bruto lido do QR Code.
+
+    Returns:
+        Dicionário estruturado do documento decodificado ou ``None`` se não reconhecido.
+    """
     if not dados:
         return None
     return parse_qrcode_cnh_v2(dados) or parse_qrcode_vio_multiblock(dados)

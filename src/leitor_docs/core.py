@@ -1,3 +1,5 @@
+"""Núcleo do ``leitor-docs``: carregamento, QR Code, OCR, classificação e pipeline."""
+
 from __future__ import annotations
 
 import base64
@@ -165,6 +167,8 @@ class MotorOCR(Protocol):
 
 
 class DadosQRCode(TypedDict):
+    """Metadados e representações de um QR Code lido pelo ``zxing-cpp``."""
+
     formato: str
     tipo_conteudo: str
     texto: str
@@ -174,6 +178,8 @@ class DadosQRCode(TypedDict):
 
 
 class PayloadDocumento(TypedDict):
+    """Dados brutos e detalhados retornados quando ``incluir_payload=True``."""
+
     cpf: NotRequired[str]
     cnpj: NotRequired[str]
     datas_encontradas: NotRequired[list[str]]
@@ -184,6 +190,8 @@ class PayloadDocumento(TypedDict):
 
 
 class ResultadoDocumento(TypedDict):
+    """Contrato padronizado de retorno de :func:`processar_documento`."""
+
     tipo_documento: TipoDocumento
     placa: str | None
     renavam: str | None
@@ -195,7 +203,11 @@ class ResultadoDocumento(TypedDict):
 
 @lru_cache(maxsize=1)
 def obter_motor_ocr() -> RapidOCR:
-    """Inicializa e reutiliza o motor OCR em ONNX (PP-OCRv6 multilíngue/PT-BR) sob demanda."""
+    """Inicializa e reutiliza o motor OCR em ONNX (PP-OCRv6 multilíngue/PT-BR) sob demanda.
+
+    Returns:
+        Instância cacheada de ``RapidOCR`` configurada para português (``pt``).
+    """
     return RapidOCR(
         params={
             "Global.log_level": "warning",
@@ -255,7 +267,21 @@ def carregar_imagem(
     pagina: int = 0,
     dpi: int = 250,
 ) -> np.ndarray:
-    """Carrega página de PDF ou imagem a partir de caminho, bytes ou stream binário."""
+    """Carrega página de PDF ou imagem a partir de caminho, bytes ou stream binário.
+
+    Args:
+        origem: Caminho em disco (``str``/``Path``), buffer em memória ou stream binário.
+        pagina: Índice (base 0) da página a renderizar quando a entrada for PDF.
+        dpi: Resolução de renderização em DPI para páginas PDF.
+
+    Returns:
+        Imagem decodificada no formato BGR (``numpy.ndarray``).
+
+    Raises:
+        ArquivoNaoEncontradoError: Se ``origem`` for caminho em disco inexistente.
+        DocumentoInvalidoError: Se o conteúdo estiver vazio, corrompido, não for bytes
+            ou o índice de página estiver fora do intervalo do PDF.
+    """
     if isinstance(origem, (bytes, bytearray, memoryview)):
         return _carregar_de_bytes(bytes(origem), pagina=pagina, dpi=dpi)
 
@@ -311,13 +337,27 @@ def _extrair_qrcodes_com_bytes(
 
 
 def ler_qrcode(img: np.ndarray) -> list[DadosQRCode]:
-    """Lê QR Codes (incluindo binários/padrão VIO), retornando texto e bytes em base64/hex."""
+    """Lê QR Codes (incluindo binários/padrão VIO), retornando texto e bytes em base64/hex.
+
+    Args:
+        img: Imagem BGR/escala de cinza contendo o documento.
+
+    Returns:
+        Lista de dicionários :class:`DadosQRCode` para cada código detectado.
+    """
     qrcodes, _ = _extrair_qrcodes_com_bytes(img, serializar_detalhes=True)
     return qrcodes
 
 
 def ler_qrcode_bytes(img: np.ndarray) -> list[bytes]:
-    """Lê QR Codes retornando diretamente os payloads binários brutos."""
+    """Lê QR Codes retornando diretamente os payloads binários brutos.
+
+    Args:
+        img: Imagem BGR/escala de cinza contendo o documento.
+
+    Returns:
+        Lista de payloads ``bytes`` sem serialização adicional.
+    """
     _, payloads = _extrair_qrcodes_com_bytes(img, serializar_detalhes=False)
     return payloads
 
@@ -367,7 +407,15 @@ def classificar_documento(
     *,
     minimo_termos: int = MINIMO_TERMOS_CLASSIFICACAO,
 ) -> TipoDocumento:
-    """Classifica CNH ou CRLV exigindo >= 1 chave exclusiva e >= 4 termos do dicionário."""
+    """Classifica CNH ou CRLV exigindo >= 1 chave exclusiva e >= N termos do dicionário.
+
+    Args:
+        texto_completo: Texto concatenado extraído pelo OCR.
+        minimo_termos: Quantidade mínima de termos distintos (exclusivos + comuns).
+
+    Returns:
+        ``"CNH"``, ``"CRLV"`` ou ``"DESCONHECIDO"``.
+    """
     tipo_doc, _ = _analisar_classificacao(texto_completo, minimo_termos=minimo_termos)
     return tipo_doc
 
@@ -439,7 +487,16 @@ def _extrair_placa_ocr(texto_completo: str) -> str | None:
 
 
 def extrair_campos_basicos(texto_completo: str, tipo_doc: TipoDocumento) -> dict[str, Any]:
-    """Extração via Regex de campos-chave de CNH e CRLV."""
+    """Extrai campos-chave de CNH e CRLV via regex e correção posicional de placa.
+
+    Args:
+        texto_completo: Texto bruto extraído pelo OCR.
+        tipo_doc: Tipo classificado (``placa`` e ``renavam`` são extraídos apenas para ``"CRLV"``).
+
+    Returns:
+        Dicionário contendo ``tipo_documento`` e os campos encontrados (``cpf``, ``cnpj``,
+        ``datas_encontradas``, ``placa`` e ``renavam``).
+    """
     dados: dict[str, Any] = {"tipo_documento": tipo_doc}
 
     if cpf := re.search(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b", texto_completo):
@@ -530,7 +587,24 @@ def processar_documento(
     incluir_tempo: bool = False,
     incluir_classificacao: bool = False,
 ) -> ResultadoDocumento:
-    """Pipeline: entrada -> QR Code VIO (CNH/CRLV) -> fallback OCR -> retorno padrão."""
+    """Executa o pipeline completo: entrada -> QR Code VIO (CNH/CRLV) -> fallback OCR.
+
+    Args:
+        origem: Caminho em disco, bytes em memória ou stream binário (ex.: ``BytesIO``).
+        pagina: Índice (base 0) da página em arquivos PDF.
+        dpi: Resolução em DPI para renderização de PDFs.
+        motor_ocr: Motor OCR opcional para injeção de dependência ou testes.
+        incluir_payload: Se ``True``, inclui o bloco ``payload`` com dados brutos/detalhados.
+        incluir_tempo: Se ``True``, inclui ``tempo_processamento_ms``.
+        incluir_classificacao: Se ``True``, inclui ``classificacao`` com os critérios usados.
+
+    Returns:
+        Dicionário padronizado :class:`ResultadoDocumento`.
+
+    Raises:
+        ArquivoNaoEncontradoError: Se o caminho informado não existir.
+        DocumentoInvalidoError: Se a entrada for inválida, corrompida ou página inexistente.
+    """
     inicio = time.perf_counter() if incluir_tempo else 0.0
     img = carregar_imagem(origem, pagina=pagina, dpi=dpi)
 

@@ -22,11 +22,11 @@ O **leitor-docs** é uma biblioteca e CLI em Python voltada para a leitura, clas
 flowchart LR
     A["Entrada (Path, bytes ou BinaryIO)"] --> B["carregar_imagem()"]
     B --> C["zxingcpp.read_barcodes()"]
-    C --> D{"decodificar_qrcode_documento()<br/>(VIO CNH v2 / CRLV-e v4-v5)"}
-    D -- "Válido" --> G["ResultadoDocumento<br/>origem_extracao='qrcode'"]
-    D -- "Sem QR / Inválido" --> E["obter_motor_ocr()<br/>(RapidOCR PP-OCRv6 PT-BR)"]
-    E --> F["_analisar_classificacao()<br/>(>=1 exclusiva e >=4 termos)<br/>+ extrair_campos_basicos()"]
-    F --> H["ResultadoDocumento<br/>origem_extracao='ocr'"]
+    C --> D{"decodificar_qrcode_documento()\n(VIO CNH v2 / CRLV-e v4-v5)"}
+    D -- "Válido" --> G["ResultadoDocumento\norigem_extracao='qrcode'"]
+    D -- "Sem QR / Inválido" --> E["obter_motor_ocr()\n(RapidOCR PP-OCRv6 PT-BR)"]
+    E --> F["_analisar_classificacao()\n(>=1 exclusiva e >=4 termos)\n+ extrair_campos_basicos()"]
+    F --> H["ResultadoDocumento\norigem_extracao='ocr'"]
 ```
 
 ### Etapas de `processar_documento()`
@@ -103,7 +103,7 @@ Para ser classificado como `CNH` ou `CRLV`, o texto precisa atender simultaneame
 | `cnpj` | Todos | `\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b` |
 | `datas_encontradas` | Todos | `\b\d{2}/\d{2}/\d{4}\b` |
 
-> **Correção posicional de placa (OCR)**: quando as regex exatas não encontram placa, um fallback aplica dicionários de confusão OCR (`MAPA_DIGITO_PARA_LETRA` nas posições `0–2` e `MAPA_LETRA_PARA_DIGITO` nas posições `3, 5, 6`, mantendo a posição `4` intacta) apenas em candidatos de 7 caracteres que já contenham ao menos 1 dígito real e no máximo 2 correções (evitando falsos positivos em palavras comuns como `VALIDOS`), priorizando ocorrências após o rótulo `PLACA`.
+> **Correção posicional de placa (OCR)**: quando as regex exatas não encontram placa, um fallback aplica dicionários de confusão OCR (`MAPA_DIGITO_PARA_LETRA` nas posições `0–2` e `MAPA_LETRA_PARA_DIGITO` nas posições `3, 5, 6`, mantendo a posição `4` intacta) apenas em candidatos de 7 caracteres que já contenham ao menos 1 dígito real e no máximo 2 correções (evitando falsos positivos em palavras comuns como `VALIDOS`), priorizando ocorrências após o rótulo `PLACA`. No match direto da regex antiga (`\b[A-Z]{3}-?[0-9]{4}\b`), um eventual hífen presente no texto é preservado; no fallback posicional, o hífen é removido.
 
 ---
 
@@ -127,6 +127,30 @@ Implementados em **100% Python stdlib** (sem dependências criptográficas exter
 ---
 
 ## 6. Contrato de Saída (`ResultadoDocumento`)
+
+### Campos de `ResultadoDocumento`
+
+| Campo | Tipo | Obrigatório | Observação |
+| --- | --- | --- | --- |
+| `tipo_documento` | `"CNH" \| "CRLV" \| "DESCONHECIDO"` | Sim | Classificação final |
+| `placa` | `str \| None` | Sim | Preenchida para `CRLV` quando encontrada |
+| `renavam` | `str \| None` | Sim | Preenchido para `CRLV` quando encontrado |
+| `origem_extracao` | `"qrcode" \| "ocr"` | Sim | Caminho que resolveu o documento |
+| `tempo_processamento_ms` | `float` | Não (`NotRequired`) | Presente apenas com `incluir_tempo=True` / `--time` |
+| `classificacao` | `dict[str, Any]` | Não (`NotRequired`) | Presente apenas com `incluir_classificacao=True` / `--classification` |
+| `payload` | `PayloadDocumento` | Não (`NotRequired`) | Presente apenas com `incluir_payload=True` / `--payload` |
+
+### Campos de `PayloadDocumento`
+
+| Campo | Tipo | Obrigatório | Observação |
+| --- | --- | --- | --- |
+| `possui_qrcode` | `bool` | Sim | `True` se `zxing-cpp` leu ao menos 1 código |
+| `qrcodes` | `list[DadosQRCode]` | Sim | Metadados, texto, `base64`, `hex` e `tamanho_bytes` |
+| `texto_bruto` | `list[str]` | Sim | Linhas do OCR (`[]` quando resolvido via QR Code) |
+| `cpf` | `str` | Não (`NotRequired`) | Presente quando encontrado no QR Code ou OCR |
+| `cnpj` | `str` | Não (`NotRequired`) | Presente quando encontrado no QR Code ou OCR |
+| `datas_encontradas` | `list[str]` | Não (`NotRequired`) | Presente quando há datas válidas extraídas |
+| `dados_qrcode` | `dict[str, Any]` | Não (`NotRequired`) | Presente apenas quando o parser VIO decodifica com sucesso |
 
 ### Retorno padrão (enxuto)
 
@@ -211,13 +235,14 @@ Implementados em **100% Python stdlib** (sem dependências criptográficas exter
 
 ```python
 import io
+from pathlib import Path
 from leitor_docs import LeitorDocsError, processar_documento
 
 # Disco (retorno padrão enxuto)
 res = processar_documento("imgs/crlv.jpg")
 
 # Memória (bytes ou BytesIO) com todas as opções
-conteudo = open("imgs/crlv.pdf", "rb").read()
+conteudo = Path("imgs/crlv.pdf").read_bytes()
 res_completo = processar_documento(
     io.BytesIO(conteudo),
     pagina=0,
@@ -229,6 +254,22 @@ res_completo = processar_documento(
 ```
 
 > Também aceita o parâmetro opcional `motor_ocr: MotorOCR | None = None` para injeção de motor OCR customizado ou mocks em testes.
+
+#### Principais funções públicas exportadas (`__all__`)
+
+| Símbolo | Módulo | Papel |
+| --- | --- | --- |
+| `processar_documento(origem, *, pagina=0, dpi=250, ...)` | `core` | Pipeline completo QR-first com fallback OCR |
+| `carregar_imagem(origem, pagina=0, dpi=250)` | `core` | Carrega imagem/página PDF de disco, `bytes` ou stream |
+| `obter_motor_ocr()` | `core` | Instância cacheada (`@lru_cache`) do `RapidOCR` PT-BR |
+| `ler_qrcode(img)` / `ler_qrcode_bytes(img)` | `core` | Leitura de QR Codes com metadados ou payloads brutos |
+| `classificar_documento(texto_completo, *, minimo_termos=4)` | `core` | Classificação por dicionário (`CNH`, `CRLV` ou `DESCONHECIDO`) |
+| `extrair_campos_basicos(texto_completo, tipo_doc)` | `core` | Extração regex de CPF, CNPJ, datas, placa e RENAVAM |
+| `decodificar_qrcode_documento(dados)` | `parsers` | Tenta decodificar CNH VIO v2 ou VIO multibloco v4/v5 |
+| `parse_qrcode_cnh_v2(dados)` | `parsers` | Parser VIO v2 para CNH (templates `2`, `4`, `83`) |
+| `parse_qrcode_vio_multiblock(dados)` | `parsers` | Parser VIO v4/v5 para CRLV-e (`10`, `12`, `62`, `70`) e CNH |
+| `validar_cpf(cpf)` / `validar_cnpj(cnpj)` | `parsers` | Validação de dígitos verificadores (módulo 11) |
+| `main(argv=None)` | `cli` | Entrypoint programático da CLI |
 
 Exceções públicas:
 - `LeitorDocsError` (`Exception`): base da biblioteca.
@@ -245,6 +286,11 @@ Exceções públicas:
 | `--payload` | `False` | Inclui o bloco `payload` (dados brutos/detalhados) |
 | `--time` | `False` | Inclui `tempo_processamento_ms` |
 | `--classification` | `False` | Inclui `classificacao` com os termos encontrados |
+
+Códigos de saída:
+- `0`: processamento concluído com sucesso (JSON impresso em `stdout`).
+- `1`: erro controlado de leitura/validação (`LeitorDocsError`, mensagem `Erro: ...` em `stderr`).
+- `2`: erro de uso/argumentos inválidos (`argparse`).
 
 Exemplos:
 
